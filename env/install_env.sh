@@ -3,21 +3,28 @@ CONDA_NAME="inti_el9"
 micromamba env create -p ./$CONDA_NAME --file benchmark_env_nobuild.yaml
 micromamba activate -p ./$CONDA_NAME
 
-cat << EOF > package_install.R
+cat << 'EOF' > package_install.R
+    options(repos = c(CRAN = "https://cloud.r-project.org"))
+    Sys.setenv(R_REMOTES_UPGRADE = "never")
+
     packages_cran <- c(
-        "mlr3batchmark",
-        "blockForest",
-        "ipflasso",
-        "NMF",
-        "pec",
-        "prioritylasso",
-        "r.jive",
-        "riskRegression",
-        "survAUC",
-        "SurvMetrics",
-        "tensorBSS",
-        "coefplot"
+        blockForest    = "0.2.6",
+        ipflasso       = "1.1",
+        NMF            = "0.28",
+        pec            = "2025.6.24",
+        prioritylasso  = "0.3.1",
+        r.jive         = "2.4",
+        riskRegression = "2025.9.17",
+        survAUC        = "1.4.0",
+        SurvMetrics    = "0.5.1",
+        tensorBSS      = "0.3.9",
+        coefplot       = "1.2.9"
     )
+    for (p in names(packages_cran)) {
+        remotes::install_version(p, version = packages_cran[[p]],
+                                 upgrade = "never")
+    }
+
     packages_github <- c(
         "enorthrop/sup.r.jive",
         "vlegoff/IntNMF",
@@ -25,32 +32,31 @@ cat << EOF > package_install.R
         "vlegoff/survjdr",
         "vlegoff/iClusterPlus"
     )
-    install.packages(packages_cran, repos="https://pbil.univ-lyon1.fr/CRAN")
-    devtools::install_github(packages_github, upgrade_dependencies=FALSE)
-    # need version 0.8.2 of mlr3proba
-    mlr3verse = c(
-        "mlr3",
-        "mlr3batchmark",
-        "mlr3cluster",
-        "mlr3cmprsk",
-        "mlr3data",
-        "mlr3extralearners",
-        "mlr3filters",
-        "mlr3fselect",
-        "mlr3hyperband",
-        "mlr3inferr",
-        "mlr3learners",
-        "mlr3mbo",
-        "mlr3measures",
-        "mlr3misc",
-        "mlr3pipelines",
-        "mlr3proba",
-        "mlr3tuning",
-        "mlr3tuningspace",
-        "mlr3verse",
-        "mlr3viz"
+    devtools::install_github(packages_github, upgrade = "never")
+
+    # ---- pinned mlr3 stack (installed last, in dependency order) ----
+    cran_pins <- c(
+        mlr3          = "1.3.0",
+        mlr3measures  = "1.2.0",
+        mlr3learners  = "0.14.0",
+        mlr3batchmark = "0.2.2"
     )
-    install.packages(mlr3verse, repos="https://mlr-org.r-universe.dev")
+    for (p in names(cran_pins)) {
+        remotes::install_version(p, version = cran_pins[[p]],
+                                 upgrade = "never")
+    }
+
+    remotes::install_github("mlr-org/mlr3proba@v0.8.6",         upgrade = "never")
+    remotes::install_github("mlr-org/mlr3extralearners@v1.3.1", upgrade = "never")
+
+    # ---- fail loudly if anything is off ----
+    expected <- c(packages_cran, cran_pins,
+                  mlr3proba = "0.8.6", mlr3extralearners = "1.3.1")
+    for (p in names(expected)) {
+        got <- as.character(packageVersion(p))
+        if (got != expected[[p]])
+            stop(sprintf("%s: expected %s, got %s", p, expected[[p]], got))
+    }
 EOF
 
 Rscript package_install.R
